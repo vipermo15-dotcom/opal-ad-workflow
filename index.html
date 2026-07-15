@@ -1,0 +1,562 @@
+<title>광고 콘텐츠 자동화 워크플로우 — Opal 설계서</title>
+<style>
+  :root {
+    --bg: #f3efe4;
+    --surface: #faf7ee;
+    --ink: #1e2f45;
+    --ink-soft: #52657c;
+    --line: #c7bfa8;
+    --accent: #c1531f;
+    --accent-soft: #f0ded0;
+    --mono-bg: #fffdf7;
+    --mono-border: #d8cfb4;
+    --font-sans: "Apple SD Gothic Neo", "Malgun Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d2338;
+      --surface: #123049;
+      --ink: #dfe9f2;
+      --ink-soft: #93aec7;
+      --line: #2a4e6e;
+      --accent: #ff9d52;
+      --accent-soft: #1c3d57;
+      --mono-bg: #0a1c2c;
+      --mono-border: #24486a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0d2338;
+    --surface: #123049;
+    --ink: #dfe9f2;
+    --ink-soft: #93aec7;
+    --line: #2a4e6e;
+    --accent: #ff9d52;
+    --accent-soft: #1c3d57;
+    --mono-bg: #0a1c2c;
+    --mono-border: #24486a;
+  }
+  :root[data-theme="light"] {
+    --bg: #f3efe4;
+    --surface: #faf7ee;
+    --ink: #1e2f45;
+    --ink-soft: #52657c;
+    --line: #c7bfa8;
+    --accent: #c1531f;
+    --accent-soft: #f0ded0;
+    --mono-bg: #fffdf7;
+    --mono-border: #d8cfb4;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 32px 32px;
+    background-attachment: fixed;
+  }
+  html[data-theme="dark"] body, :root[data-theme="dark"] body { }
+  body {
+    color: var(--ink);
+    font-family: var(--font-sans);
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  @media (prefers-color-scheme: dark) {
+    html, body { background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+      opacity: 1;
+    }
+  }
+
+  .page {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 48px 24px 96px;
+  }
+
+  /* Title block, styled like a drafting title card */
+  .titleblock {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    padding: 28px 32px;
+    margin-bottom: 40px;
+    box-shadow: 0 1px 0 var(--line);
+  }
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 10px;
+  }
+  h1 {
+    font-size: 1.9rem;
+    line-height: 1.25;
+    margin: 0 0 14px;
+    text-wrap: balance;
+    letter-spacing: -0.01em;
+  }
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0;
+    border-top: 1px solid var(--line);
+    margin-top: 16px;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--ink-soft);
+  }
+  .meta-item {
+    padding: 10px 20px 0 0;
+    margin-right: 20px;
+    border-right: 1px solid var(--line);
+  }
+  .meta-item:last-child { border-right: none; }
+  .meta-item b { color: var(--ink); font-weight: 600; }
+
+  section { margin-bottom: 44px; }
+  h2 {
+    font-size: 1.05rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    font-family: var(--font-mono);
+    color: var(--ink);
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 0 0 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  h2 .num { color: var(--accent); }
+  h3 {
+    font-size: 1rem;
+    margin: 0 0 6px;
+    color: var(--ink);
+  }
+  p { margin: 0 0 12px; }
+  .lede { color: var(--ink-soft); font-size: 0.98rem; }
+
+  /* callout for the master prompt */
+  .callout {
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    border-radius: 3px;
+    padding: 20px 22px;
+  }
+  .callout .label {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 10px;
+    font-weight: 700;
+  }
+
+  pre {
+    background: var(--mono-bg);
+    border: 1px solid var(--mono-border);
+    border-radius: 3px;
+    padding: 16px 18px;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    line-height: 1.65;
+    white-space: pre-wrap;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    color: var(--ink);
+    margin: 0;
+  }
+
+  /* input variable table */
+  .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 3px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; background: var(--surface); }
+  th, td { text-align: left; padding: 10px 14px; vertical-align: top; border-bottom: 1px solid var(--line); }
+  thead th {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    background: var(--accent-soft);
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  td.step-name, th.step-name { font-family: var(--font-mono); white-space: nowrap; }
+  code.inline {
+    font-family: var(--font-mono);
+    background: var(--accent-soft);
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-size: 0.85em;
+  }
+
+  /* flow diagram */
+  .flow { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+  .flow-node {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 12px 16px;
+    font-size: 0.88rem;
+    text-align: center;
+    position: relative;
+  }
+  .flow-node .tag {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+  .flow-arrow {
+    align-self: center;
+    color: var(--ink-soft);
+    font-family: var(--font-mono);
+    font-size: 0.95rem;
+    padding: 4px 0;
+  }
+  .flow-split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    position: relative;
+    padding-top: 20px;
+    margin-top: 4px;
+  }
+  .flow-split::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 25%;
+    right: 25%;
+    height: 1px;
+    background: var(--line);
+  }
+  .flow-col { display: flex; flex-direction: column; gap: 0; position: relative; }
+  .flow-col::before {
+    content: "";
+    position: absolute;
+    top: -20px;
+    left: 50%;
+    width: 1px;
+    height: 20px;
+    background: var(--line);
+  }
+  .flow-branch-label {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .flow-merge {
+    height: 20px;
+    position: relative;
+  }
+  .flow-merge::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 25%;
+    right: 25%;
+    height: 1px;
+    background: var(--line);
+  }
+  .flow-merge::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 1px;
+    height: 20px;
+    background: var(--line);
+  }
+
+  /* node detail cards */
+  .node-group-label {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 28px 0 12px;
+  }
+  .node-group-label:first-child { margin-top: 0; }
+  .node-card {
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    background: var(--surface);
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+  .node-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .node-card-head h3 { margin: 0; }
+  .node-type {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 2px 10px;
+    white-space: nowrap;
+  }
+  .node-sub { color: var(--ink-soft); font-size: 0.85rem; margin-bottom: 10px; }
+  .node-sub b { color: var(--ink); }
+
+  ol.steps { padding-left: 1.3em; margin: 0; }
+  ol.steps li { margin-bottom: 10px; }
+  ul.tips { padding-left: 1.3em; margin: 0; }
+  ul.tips li { margin-bottom: 8px; }
+
+  footer {
+    margin-top: 56px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--ink-soft);
+    letter-spacing: 0.04em;
+  }
+
+  @media (max-width: 640px) {
+    .flow-split { grid-template-columns: 1fr; gap: 28px; }
+    .flow-split::before { left: 50%; right: 50%; width: 0; }
+    .flow-col::before { display: none; }
+    .meta-row { flex-direction: column; }
+    .meta-item { border-right: none; border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 8px; }
+  }
+</style>
+
+<div class="page">
+
+  <div class="titleblock">
+    <p class="eyebrow">Workflow Blueprint — Google Opal</p>
+    <h1>범용 광고 콘텐츠 자동화 워크플로우</h1>
+    <p class="lede" style="margin-bottom:0;">브랜드 정보 몇 가지만 입력하면, 이미지/카피 광고 소재와 영상 광고 스크립트를 동시에 뽑아내는 Opal 앱 설계서. 아래 내용을 그대로 Opal에 옮겨 붙이면 된다.</p>
+    <div class="meta-row">
+      <div class="meta-item"><b>버전</b> v1.0</div>
+      <div class="meta-item"><b>작성일</b> 2026-07-15</div>
+      <div class="meta-item"><b>대상 툴</b> Google Opal (opal.withgoogle.com)</div>
+      <div class="meta-item"><b>출력</b> 이미지·카피 광고 + 영상 스크립트</div>
+    </div>
+  </div>
+
+  <section>
+    <h2><span class="num">00</span> 설계 개요</h2>
+    <p>이 워크플로우는 <b>공통 전략 브리프 하나</b>를 만든 뒤, 그 브리프를 <b>이미지/카피 광고 분기</b>와 <b>영상 광고 분기</b>에 동시에 흘려보내 두 종류의 결과물을 한 번에 생성한다. Opal은 조건 분기(if/else)를 안정적으로 지원하지 않으므로, 매번 두 분기를 모두 실행하고 필요 없는 쪽은 무시하는 방식이 가장 견고하다.</p>
+    <p style="margin-bottom:0;">구조는 4단계다: <b>① 입력 수집 → ② 전략 브리프 생성(공통) → ③ 분기 실행(이미지·카피 / 영상) → ④ 최종 출력 통합.</b></p>
+  </section>
+
+  <section>
+    <h2><span class="num">01</span> Opal 앱 생성용 마스터 프롬프트</h2>
+    <p class="lede">Opal 첫 화면의 "앱 설명" 입력창에 아래 문단을 그대로 붙여넣으면, Opal이 1차로 전체 플로우의 초안을 자동 생성한다. 이후 02~04 섹션의 내용으로 각 노드를 다듬으면 된다.</p>
+    <div class="callout">
+      <div class="label">이 텍스트를 그대로 복사해서 Opal "Describe your app" 입력창에 붙여넣기</div>
+      <pre>브랜드명, 제품 설명, 타겟 고객, 광고 목적, 톤앤매너, 게재 플랫폼, 핵심 소구점을 입력받아 광고 크리에이티브 브리프를 만든 다음, 그 브리프를 바탕으로 (1) 카피 3가지 버전과 광고 이미지 1장, (2) 15~30초 분량의 영상 광고 스크립트와 샷 리스트를 각각 생성해서, 마지막에 하나의 보고서 형태로 정리해 보여주는 광고 콘텐츠 제작 도우미 앱을 만들어줘.</pre>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">02</span> 입력 변수 설계</h2>
+    <p class="lede">Opal에서 각각 별도의 <code class="inline">Input</code> 스텝으로 만든다. 스텝 이름을 표의 <b>스텝명</b> 그대로 지정해야 03·04 섹션 프롬프트의 <code class="inline">@스텝명</code> 참조가 정확히 연결된다.</p>
+    <div class="tablewrap">
+      <table>
+        <thead>
+          <tr><th class="step-name">스텝명</th><th>입력 유형</th><th>설명 / 예시</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="step-name">브랜드명</td><td>단답형</td><td>예: "잇포레스트"</td></tr>
+          <tr><td class="step-name">제품설명</td><td>장문형</td><td>제품/서비스가 무엇인지, 주요 기능이나 특징</td></tr>
+          <tr><td class="step-name">타겟고객</td><td>단답형</td><td>예: "30대 반려견 초보 보호자"</td></tr>
+          <tr><td class="step-name">광고목적</td><td>선택형</td><td>인지도 확산 / 트래픽·클릭 유도 / 전환·구매 유도 / 재구매·리텐션</td></tr>
+          <tr><td class="step-name">톤앤매너</td><td>단답형</td><td>예: "따뜻하고 친근한", "신뢰감 있고 전문적인"</td></tr>
+          <tr><td class="step-name">게재플랫폼</td><td>선택형</td><td>인스타그램 피드 / 인스타그램·유튜브 릴스·쇼츠 / 페이스북 / 블로그</td></tr>
+          <tr><td class="step-name">핵심소구점</td><td>장문형 (선택 입력)</td><td>경쟁 제품과 다른 점, 강조하고 싶은 한 가지</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">03</span> 워크플로우 다이어그램</h2>
+    <div class="flow">
+      <div class="flow-node"><span class="tag">Input × 7</span>입력 수집</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node"><span class="tag">Prompt · 공통</span>전략 브리프 생성</div>
+
+      <div class="flow-split">
+        <div class="flow-col">
+          <div class="flow-branch-label">분기 A · 이미지·카피</div>
+          <div class="flow-node"><span class="tag">Prompt</span>카피라이팅 3버전 생성</div>
+          <div class="flow-arrow">↓</div>
+          <div class="flow-node"><span class="tag">Prompt</span>비주얼 컨셉 &amp; 이미지 프롬프트</div>
+          <div class="flow-arrow">↓</div>
+          <div class="flow-node"><span class="tag">Generate Image</span>광고 이미지 생성</div>
+        </div>
+        <div class="flow-col">
+          <div class="flow-branch-label">분기 B · 영상</div>
+          <div class="flow-node"><span class="tag">Prompt</span>영상 스크립트 생성</div>
+          <div class="flow-arrow">↓</div>
+          <div class="flow-node"><span class="tag">Prompt</span>샷 리스트 &amp; 영상 프롬프트</div>
+        </div>
+      </div>
+
+      <div class="flow-merge"></div>
+      <div class="flow-node"><span class="tag">Output</span>최종 결과 리포트 통합</div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">04</span> 노드별 상세 설계</h2>
+
+    <p class="node-group-label">공통</p>
+    <div class="node-card">
+      <div class="node-card-head"><h3>전략 브리프 생성</h3><span class="node-type">Prompt</span></div>
+      <div class="node-sub">입력: <b>@브랜드명 @제품설명 @타겟고객 @광고목적 @톤앤매너 @게재플랫폼 @핵심소구점</b></div>
+      <pre>당신은 15년 경력의 광고 크리에이티브 디렉터입니다. 아래 정보를 바탕으로 이 브랜드의 광고 캠페인 크리에이티브 브리프를 작성하세요.
+
+브랜드/제품: @브랜드명
+제품 설명: @제품설명
+타겟 고객: @타겟고객
+광고 목적: @광고목적
+톤앤매너: @톤앤매너
+게재 플랫폼: @게재플랫폼
+핵심 소구점: @핵심소구점
+
+다음 5개 항목을 포함해 브리프를 작성하세요.
+1. 핵심 메시지 (한 문장)
+2. 타겟 고객의 페인포인트 또는 욕구
+3. 감정적 후킹 포인트
+4. 차별화 포인트(USP)
+5. 톤앤매너 가이드 (키워드 3개)
+
+각 항목에 번호와 소제목을 붙여 명확하게 정리하세요.</pre>
+    </div>
+
+    <p class="node-group-label">분기 A — 이미지·카피 광고</p>
+    <div class="node-card">
+      <div class="node-card-head"><h3>카피라이팅 3버전 생성</h3><span class="node-type">Prompt</span></div>
+      <div class="node-sub">입력: <b>@전략 브리프 생성 @게재플랫폼</b></div>
+      <pre>당신은 카피라이터입니다. 아래 크리에이티브 브리프를 바탕으로 @게재플랫폼에 맞는 광고 카피 3세트를 작성하세요.
+
+브리프: @전략 브리프 생성
+
+각 세트마다 다음을 포함하세요.
+- 헤드라인 (15자 내외)
+- 서브헤드라인 (1문장)
+- 본문 카피 (2~3문장, 플랫폼 톤에 맞게)
+- CTA 문구 (5자 내외)
+
+3개 세트는 서로 다른 각도(감성 자극 / 논리·정보 전달 / 긴급성·혜택 강조)로 작성해 비교할 수 있게 하세요.</pre>
+    </div>
+    <div class="node-card">
+      <div class="node-card-head"><h3>비주얼 컨셉 &amp; 이미지 프롬프트</h3><span class="node-type">Prompt</span></div>
+      <div class="node-sub">입력: <b>@전략 브리프 생성 @카피라이팅 3버전 생성</b></div>
+      <pre>당신은 아트 디렉터입니다. 아래 브리프와 카피를 바탕으로 광고에 사용할 비주얼 컨셉을 설계하고, 이미지 생성 AI에 입력할 프롬프트를 작성하세요.
+
+브리프: @전략 브리프 생성
+카피: @카피라이팅 3버전 생성
+
+다음 두 가지를 출력하세요.
+1. 비주얼 컨셉 설명 (한글 2~3문장): 장면, 색감, 구도, 분위기
+2. 이미지 생성 프롬프트 (영어): 스타일, 조명, 구도, 색감, 카메라 앵글을 포함한 상세 묘사. 이미지 안에 글자·타이포그래피는 넣지 말 것.</pre>
+    </div>
+    <div class="node-card">
+      <div class="node-card-head"><h3>광고 이미지 생성</h3><span class="node-type">Generate Image</span></div>
+      <div class="node-sub">입력: <b>@비주얼 컨셉 &amp; 이미지 프롬프트</b>의 "이미지 생성 프롬프트" 부분을 이미지 생성 스텝에 연결. Opal의 내장 이미지 생성 도구(Imagen 기반)를 그대로 사용.</div>
+    </div>
+
+    <p class="node-group-label">분기 B — 영상 광고</p>
+    <div class="node-card">
+      <div class="node-card-head"><h3>영상 스크립트 생성</h3><span class="node-type">Prompt</span></div>
+      <div class="node-sub">입력: <b>@전략 브리프 생성 @게재플랫폼</b></div>
+      <pre>당신은 영상 광고 스크립트 작가입니다. 아래 브리프를 바탕으로 15~30초 분량의 @게재플랫폼용 광고 영상 스크립트를 작성하세요.
+
+브리프: @전략 브리프 생성
+
+아래 열을 가진 표로 작성하세요.
+| 시간 | 장면 설명 | 화면 자막 | 내레이션/대사 | 사운드·BGM 톤 |
+
+구성 원칙:
+- 0~3초: 시선을 잡는 후킹 오프닝
+- 이후: 문제 제기 또는 제품 소개
+- 중반: 핵심 소구점 전달
+- 마지막 3초: CTA + 브랜드 로고
+
+전체 6~8개 장면으로 구성하세요.</pre>
+    </div>
+    <div class="node-card">
+      <div class="node-card-head"><h3>샷 리스트 &amp; 영상 프롬프트</h3><span class="node-type">Prompt</span></div>
+      <div class="node-sub">입력: <b>@영상 스크립트 생성</b></div>
+      <pre>위 스크립트의 각 장면을 실제 제작 가능한 샷 리스트로 변환하세요.
+
+스크립트: @영상 스크립트 생성
+
+장면마다 아래 항목을 표로 정리하세요.
+- 샷 타입 (클로즈업 / 미디엄 / 와이드 등)
+- 카메라 무빙
+- 핵심 소품·배경
+- 영상 생성 AI용 프롬프트 (영어, 해당 장면 하나를 생성하기 위한 문장)</pre>
+    </div>
+
+    <p class="node-group-label">출력</p>
+    <div class="node-card">
+      <div class="node-card-head"><h3>최종 결과 리포트 통합</h3><span class="node-type">Output</span></div>
+      <div class="node-sub">입력: <b>@전략 브리프 생성 @카피라이팅 3버전 생성 @비주얼 컨셉 &amp; 이미지 프롬프트 @광고 이미지 생성 @영상 스크립트 생성 @샷 리스트 &amp; 영상 프롬프트</b></div>
+      <pre>아래 자료를 실무자가 바로 검토할 수 있는 하나의 보고서로 정리해줘. 순서는 다음과 같이 고정한다.
+
+1. 전략 브리프 요약
+2. [이미지·카피 광고] 카피 3버전 + 생성된 이미지
+3. [영상 광고] 스크립트 표 + 샷 리스트 표
+각 섹션 제목을 굵게 표시하고, 표는 표 형식을 유지해줘.</pre>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">05</span> Opal 구축 순서</h2>
+    <ol class="steps">
+      <li><b>opal.withgoogle.com</b> 접속 → 구글 계정 로그인 → "새 앱 만들기(Create new app)" 선택.</li>
+      <li>01 섹션의 마스터 프롬프트를 앱 설명란에 붙여넣고 생성 → Opal이 초안 플로우를 자동으로 그려준다.</li>
+      <li>생성된 플로우를 열어 스텝 이름을 02 섹션의 스텝명과 동일하게 맞춘다. 이름이 일치해야 <code class="inline">@</code> 참조가 자동 연결된다.</li>
+      <li>각 Prompt 스텝을 클릭 → 04 섹션의 프롬프트 원문을 그대로 덮어쓰기. <code class="inline">@</code>를 입력하면 연결 가능한 이전 스텝 목록이 뜨므로, 그중에서 골라 참조를 다시 걸어준다(붙여넣은 텍스트의 @참조가 자동으로 매칭되지 않을 수 있음).</li>
+      <li>분기 A 마지막의 "광고 이미지 생성" 스텝은 Prompt가 아니라 Opal의 <b>Generate Image</b> 스텝 유형으로 추가하고, 입력값에 이미지 프롬프트 스텝의 출력을 연결한다.</li>
+      <li>우측 상단 "실행(Run)" 또는 "미리보기"로 샘플 값(예: 잇포레스트 반려견 용품)을 넣어 전체 플로우가 끝까지 도는지 확인한다.</li>
+      <li>이상 없으면 "게시(Publish)"로 공유 링크를 발급해 팀원들이 입력값만 바꿔가며 재사용할 수 있게 한다.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2><span class="num">06</span> 실전 팁 &amp; 참고사항</h2>
+    <ul class="tips">
+      <li>Opal은 실험적(Labs) 서비스라 스텝 이름, 메뉴 위치, 이미지·영상 생성 도구 지원 범위가 수시로 바뀔 수 있다. 위 노드 구조와 프롬프트 내용은 그대로 유효하니, UI가 다르면 대응하는 스텝 유형을 찾아 연결하면 된다.</li>
+      <li>영상 자체(움직이는 파일)까지 자동 생성하는 스텝이 Opal에 없다면, "샷 리스트 &amp; 영상 프롬프트" 스텝의 출력(장면별 영어 프롬프트)을 그대로 복사해 Veo나 사내에서 쓰는 영상 생성 도구에 붙여넣는 식으로 연결하면 된다.</li>
+      <li>선택형(드롭다운) 입력을 만들 수 없는 경우 단답형으로 대체해도 프롬프트는 그대로 작동한다.</li>
+      <li>브랜드 로고, 컬러, 폰트 등 고정 가이드라인이 있다면 "전략 브리프 생성" 프롬프트 하단에 "브랜드 가이드: …" 문단을 추가해 모든 후속 스텝에 자동 반영되게 하는 것을 추천.</li>
+      <li>카피·이미지·영상 스크립트를 3배수로 늘리고 싶다면 "카피라이팅 3버전"과 "영상 스크립트" 스텝의 세트 개수만 숫자를 바꿔주면 된다.</li>
+    </ul>
+  </section>
+
+  <footer>OPAL AD-WORKFLOW BLUEPRINT · v1.0 · 2026-07-15</footer>
+</div>
